@@ -1,0 +1,40 @@
+name: Build Nanakcord Windows (.exe & .zip)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Build Nanakcord Release (.exe)
+        working-directory: src-tauri
+        run: cargo build --release
+
+      - name: Package clean .exe and .zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          Copy-Item "src-tauri/target/release/nanakcord.exe" "dist-windows/Nanakcord.exe"
+          Compress-Archive -Path "dist-windows/Nanakcord.exe" -DestinationPath "dist-windows/Nanakcord-Windows.zip" -Force
+
+      - name: Upload Windows .exe & .zip artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nanakcord-Windows
+          path: |
+            dist-windows/Nanakcord.exe
+            dist-windows/Nanakcord-Windows.zip
