@@ -23,7 +23,7 @@ const STORAGE_WEB_SESSION = 'nanakcord_session_v2';
 const STORAGE_PC_BACKUP = 'nanakcord_pc_backup_v1';
 
 // Tek sabit sunucu adresi (kullanıcı elle adres girmez)
-const DEFAULT_CLOUD_SERVER = 'https://SENIN-SUNUCU-ADRESIN.onrender.com';
+const DEFAULT_CLOUD_SERVER = 'https://nanakcord.onrender.com';
 const MAX_CHAT_DOM = 80;
 const TEXT_DECODER = new TextDecoder();
 
