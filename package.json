@@ -1,0 +1,16 @@
+{
+  "name": "nanakcord-server",
+  "version": "1.0.0",
+  "description": "Nanakcord 7/24 bulut sinyal ve SQLite mesaj sunucusu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
