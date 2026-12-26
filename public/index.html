@@ -196,6 +196,7 @@
             <button type="button" id="btn-camera" class="voice-media-btn" title="Kamera Aç/Kapat"></button>
             <button type="button" id="btn-screen" class="voice-media-btn" title="Ekran Paylaş"></button>
           </div>
+          <button type="button" id="btn-voice-soundboard" class="voice-media-btn sb-voice-btn" title="Ses Tahtası (Kısayollar: Alt+1..9)">🎺 Ses Tahtası</button>
         </div>
 
         <div class="sidebar-user-bar">
@@ -222,6 +223,7 @@
             <span id="active-voice-pill" class="active-voice-pill hidden"></span>
           </div>
           <div class="header-right">
+            <button type="button" id="btn-soundboard" class="icon-btn sb-open-btn" title="Ses Tahtası (Soundboard)">🎺</button>
             <button type="button" id="theme-toggle-btn" class="icon-btn theme-toggle-btn" title="Tema Değiştir (Sakura / Gece Çiçeği)">🌙</button>
             <button type="button" id="copy-invite-btn" class="btn btn-invite btn-sm">💌 Davet Et</button>
             <div id="ping-pill" class="ping-pill good">
@@ -239,17 +241,25 @@
               <span id="stream-mode-badge" class="stream-mode-badge">HD</span>
             </div>
             <div class="stream-actions">
+              <button type="button" id="stream-layout-btn" class="mini-pill-btn hidden" title="İkili kamera görünümünü değiştir">Yan Yana</button>
               <button type="button" id="stream-chat-toggle-btn" class="mini-pill-btn">Sohbeti Göster</button>
               <button type="button" id="stream-fullscreen-btn" class="mini-pill-btn">Tam Ekran</button>
               <button type="button" id="stream-hide-btn" class="mini-pill-btn danger">Yayından Çık</button>
             </div>
           </div>
           <div id="stream-video-wrap" class="stream-video-wrap">
-            <video id="stream-video" autoplay playsinline muted disablepictureinpicture></video>
-            <canvas id="stream-canvas" class="hidden"></canvas>
-            <div id="stream-loading" class="stream-loading hidden">
-              <span class="stream-spinner"></span>
-              <span>Yayın görüntüsü bekleniyor...</span>
+            <div id="stream-primary-tile" class="stream-tile stream-primary-tile">
+              <video id="stream-video" autoplay playsinline muted disablepictureinpicture></video>
+              <canvas id="stream-canvas" class="hidden"></canvas>
+              <div id="stream-loading" class="stream-loading hidden">
+                <span class="stream-spinner"></span>
+                <span>Yayın görüntüsü bekleniyor...</span>
+              </div>
+              <span id="stream-primary-label" class="stream-tile-label hidden"></span>
+            </div>
+            <div id="stream-self-tile" class="stream-tile stream-self-tile hidden">
+              <video id="stream-self-video" class="mirrored" autoplay playsinline muted disablepictureinpicture></video>
+              <span id="stream-self-label" class="stream-tile-label">Sen</span>
             </div>
           </div>
         </div>
@@ -774,6 +784,79 @@
       </div>
     </div>
   </div>
+
+
+    <!-- SOUNDBOARD MODAL -->
+    <div id="soundboard-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sb-modal-title">
+      <div class="modal-card sb-modal-card">
+        <div class="modal-header">
+          <h2 id="sb-modal-title">🎺 Ses Tahtası 🌸</h2>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" id="sb-stop-btn" class="btn btn-ghost btn-xs" title="Çalan sesi sustur">🔇 Sustur</button>
+            <button type="button" id="sb-close-btn" class="icon-btn-sm">&times;</button>
+          </div>
+        </div>
+        <div class="modal-body sb-modal-body">
+          <div class="sb-vol-row">
+            <span class="sb-vol-label">🔊 Ses Tahtası Sesi</span>
+            <input id="sb-vol-slider" type="range" min="0" max="100" step="1" value="80" />
+            <span id="sb-vol-val" class="val-chip">80%</span>
+          </div>
+
+          <div class="sb-section-head">
+            <span>✨ HAZIR SESLER</span>
+            <span class="muted-small">Tıkla: ses odasına çal · ▶: sadece sen dinle</span>
+          </div>
+          <div id="sb-presets-grid" class="sb-grid"></div>
+
+          <div class="sb-section-head" style="margin-top:6px;">
+            <span>🎀 SENİN SESLERİN (3–5 sn MP3 / WAV / OGG)</span>
+            <span class="muted-small">Kısayol: Alt + 1..9</span>
+          </div>
+          <div id="sb-custom-grid" class="sb-grid"></div>
+
+          <form id="sb-add-form" class="sub-card sb-add-form">
+            <strong style="font-size:12.5px;">➕ Yeni Ses Ekle (Maks. 1 MB)</strong>
+            <div class="sb-add-row">
+              <input id="sb-name-input" type="text" maxlength="24" placeholder="Ses adı (örn: Korna)" autocomplete="off" required />
+              <select id="sb-emoji-select" style="width:72px;flex-shrink:0;" title="Simge seç">
+                <option value="🎺">🎺</option>
+                <option value="💖">💖</option>
+                <option value="😂">😂</option>
+                <option value="🌸">🌸</option>
+                <option value="🎀">🎀</option>
+                <option value="🔥">🔥</option>
+                <option value="🐱">🐱</option>
+                <option value="🔔">🔔</option>
+                <option value="🎵">🎵</option>
+                <option value="💥">💥</option>
+                <option value="🥺">🥺</option>
+                <option value="👏">👏</option>
+              </select>
+              <select id="sb-key-select" style="width:94px;flex-shrink:0;" title="Kısayol tuşu">
+                <option value="">Kısayol yok</option>
+                <option value="1">Alt + 1</option>
+                <option value="2">Alt + 2</option>
+                <option value="3">Alt + 3</option>
+                <option value="4">Alt + 4</option>
+                <option value="5">Alt + 5</option>
+                <option value="6">Alt + 6</option>
+                <option value="7">Alt + 7</option>
+                <option value="8">Alt + 8</option>
+                <option value="9">Alt + 9</option>
+              </select>
+            </div>
+            <div class="sb-add-row">
+              <label class="btn btn-secondary btn-sm" style="flex:1;cursor:pointer;">
+                <span id="sb-file-label">📁 Ses Dosyası Seç (.mp3, .wav, .ogg)</span>
+                <input id="sb-file-input" type="file" accept="audio/*" hidden />
+              </label>
+              <button type="submit" id="sb-save-btn" class="btn btn-primary btn-sm">Ekle 💖</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
 
   <script type="module" src="/js/app.js?v=13"></script>
 </body>

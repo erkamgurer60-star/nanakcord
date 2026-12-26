@@ -320,6 +320,7 @@ const state = {
   members: new Map(),
   relayVideoStreams: new Map(),
   watchingPeerId: null,
+  dualCamMode: 'split', // 'split' | 'pip' | 'hidden'
   pendingWatchPeerId: null,
   streamShowChat: false,
   streamWatcherCount: 0,
@@ -376,6 +377,8 @@ const els = {
   activeVoicePill: $('active-voice-pill'), copyInviteBtn: $('copy-invite-btn'),
   pingPill: $('ping-pill'), pingTxt: $('ping-text'),
   streamStage: $('stream-stage'), streamTitle: $('stream-title'), streamModeBadge: $('stream-mode-badge'),
+  streamLayoutBtn: $('stream-layout-btn'), streamPrimaryLabel: $('stream-primary-label'),
+  streamSelfTile: $('stream-self-tile'), streamSelfVideo: $('stream-self-video'), streamSelfLabel: $('stream-self-label'),
   streamChatToggleBtn: $('stream-chat-toggle-btn'), streamFsBtn: $('stream-fullscreen-btn'), streamHideBtn: $('stream-hide-btn'),
   streamVideoWrap: $('stream-video-wrap'), streamVideo: $('stream-video'), streamCanvas: $('stream-canvas'), streamLoading: $('stream-loading'),
   autoplayBtn: $('autoplay-unlock-btn'), pttBanner: $('ptt-hint-banner'), pttKey: $('ptt-hint-key'),
@@ -867,9 +870,57 @@ function stopWatchingStream(notifyServer = true) {
   els.streamVideo.classList.add('hidden');
   els.streamCanvas.classList.add('hidden');
   els.streamLoading.classList.add('hidden');
+  syncDualCameraTile(null);
   if (els.streamCanvas.width) { els.streamCanvas.width = 0; els.streamCanvas.height = 0; }
   syncTheaterLayout(false);
   if (hadWatch) renderMembers();
+}
+
+function syncDualCameraTile(peer) {
+  if (!els.streamVideoWrap || !els.streamSelfTile || !els.streamSelfVideo) return;
+  const canShowDual = Boolean(peer && peer.id !== state.selfId && state.camOn && state.localCamStream);
+
+  if (!canShowDual) {
+    els.streamVideoWrap.classList.remove('dual-split', 'dual-pip');
+    els.streamSelfTile.classList.add('hidden');
+    if (els.streamSelfVideo.srcObject) els.streamSelfVideo.srcObject = null;
+    if (els.streamPrimaryLabel) els.streamPrimaryLabel.classList.add('hidden');
+    if (els.streamLayoutBtn) els.streamLayoutBtn.classList.add('hidden');
+    return;
+  }
+
+  const effectiveMode = peer.screenOn && state.dualCamMode === 'split' ? 'pip' : state.dualCamMode;
+  els.streamLayoutBtn?.classList.remove('hidden');
+
+  if (effectiveMode === 'hidden') {
+    els.streamVideoWrap.classList.remove('dual-split', 'dual-pip');
+    els.streamSelfTile.classList.add('hidden');
+    if (els.streamSelfVideo.srcObject) els.streamSelfVideo.srcObject = null;
+    if (els.streamPrimaryLabel) els.streamPrimaryLabel.classList.add('hidden');
+    if (els.streamLayoutBtn) els.streamLayoutBtn.textContent = 'Kendimi Göster';
+    return;
+  }
+
+  els.streamVideoWrap.classList.toggle('dual-split', effectiveMode === 'split');
+  els.streamVideoWrap.classList.toggle('dual-pip', effectiveMode === 'pip');
+  els.streamSelfTile.classList.remove('hidden');
+
+  if (els.streamSelfVideo.srcObject !== state.localCamStream) {
+    els.streamSelfVideo.srcObject = state.localCamStream;
+    els.streamSelfVideo.play?.().catch(() => {});
+  }
+  els.streamSelfVideo.muted = true;
+
+  if (els.streamPrimaryLabel) {
+    els.streamPrimaryLabel.textContent = peer.name || 'Arkadaşın';
+    els.streamPrimaryLabel.classList.toggle('hidden', effectiveMode !== 'split');
+  }
+  if (els.streamSelfLabel) {
+    els.streamSelfLabel.textContent = `${profile.name || 'Sen'} (Sen)`;
+  }
+  if (els.streamLayoutBtn) {
+    els.streamLayoutBtn.textContent = effectiveMode === 'split' ? 'Küçük Önizleme' : 'Yan Yana';
+  }
 }
 
 function renderStreamStage() {
@@ -880,6 +931,7 @@ function renderStreamStage() {
     els.streamVideo.classList.add('hidden');
     els.streamCanvas.classList.add('hidden');
     els.streamLoading.classList.add('hidden');
+    syncDualCameraTile(null);
     if (els.streamCanvas.width) { els.streamCanvas.width = 0; els.streamCanvas.height = 0; }
     syncTheaterLayout(false);
     return;
@@ -903,12 +955,20 @@ function renderStreamStage() {
     }
     els.streamVideo.muted = true;
     els.streamVideo.classList.toggle('mirrored', isCam);
+    syncDualCameraTile(null);
     return;
   }
 
   // Watching a friend's live stream
   const peer = state.members.get(peerId);
   if (!peer || peer.channelId !== state.activeChannelId || (!peer.screenOn && !peer.camOn)) {
+    if (state.camOn && state.localCamStream) {
+      wsSend({ type: 'watch-stream', targetPeerId: null });
+      state.watchingPeerId = state.selfId;
+      renderMembers();
+      renderStreamStage();
+      return;
+    }
     stopWatchingStream(true);
     return;
   }
@@ -954,6 +1014,7 @@ function renderStreamStage() {
     els.streamCanvas.classList.add('hidden');
     els.streamLoading.classList.remove('hidden');
   }
+  syncDualCameraTile(peer);
 }
 
 function stopVideoRelaySender() {
@@ -2183,6 +2244,7 @@ function openWs() {
         renderStreamStage();
       }
       audioEngine.playSound('join');
+      window.__nanakCelebrateVoiceJoin?.(me?.name || state.user?.name || '');
     } else if (msg.type === 'member-joined') {
       state.members.set(msg.member.id, { ...msg.member, videos: new Map(), stats: null });
       renderMembers();
@@ -2196,6 +2258,9 @@ function openWs() {
         if (!mesh) setupMesh();
         mesh.createPeer(m.id);
         audioEngine.playSound('join');
+      }
+      if (msg.toChannelId && msg.toChannelId !== msg.fromChannelId && m.id !== state.selfId) {
+        window.__nanakCelebrateVoiceJoin?.(m?.name || '');
       }
       if (state.activeChannelId && msg.fromChannelId === state.activeChannelId && msg.toChannelId !== state.activeChannelId) {
         mesh?.removePeer(m.id);
@@ -2251,7 +2316,11 @@ function openWs() {
           else if (startedCam) showToast(`${m.name} kamerasını açtı — izlemek için sol menüden tıkla`);
         }
         renderMembers();
-        if (videoChanged && state.watchingPeerId === m.id) renderStreamStage();
+        if (startedCam && m.id !== state.selfId && state.activeChannelId && ex.channelId === state.activeChannelId && state.camOn && (!state.watchingPeerId || state.watchingPeerId === state.selfId)) {
+          startWatchingStream(m.id);
+        } else if (videoChanged && state.watchingPeerId === m.id) {
+          renderStreamStage();
+        }
       }
     } else if (msg.type === 'channels-updated') {
       state.channels = msg.channels || [];
@@ -2284,6 +2353,10 @@ function openWs() {
       appendChat(msg, true);
       schedulePcBackupSave();
       if (msg.from !== state.selfId) audioEngine.playSound('chat');
+    } else if (msg.type === 'soundboard-play') {
+      if (window.__nanakPlaySoundboardIncoming) {
+        window.__nanakPlaySoundboardIncoming(msg);
+      }
     }
   };
 
@@ -2404,7 +2477,21 @@ async function toggleCamera() {
     updateControlsUI();
     syncVideoRelaySender();
     renderMembers();
-    showToast('Kamera açıldı — önizlemek için soldan kendi adına tıkla', 'success');
+    if (state.watchingPeerId && state.watchingPeerId !== state.selfId) {
+      renderStreamStage();
+      showToast('Kameran açıldı — ikiniz de ekranda görünüyorsunuz', 'success');
+    } else {
+      const otherLive = [...state.members.values()].find(
+        (m) => m.id !== state.selfId && m.channelId === state.activeChannelId && (m.camOn || m.screenOn)
+      );
+      if (otherLive) {
+        startWatchingStream(otherLive.id);
+        showToast('Kameran açıldı — ikiniz de yan yana görünüyorsunuz', 'success');
+      } else {
+        startWatchingStream(state.selfId);
+        showToast('Kamera açıldı', 'success');
+      }
+    }
   } catch {
     showToast('Kamera açılamadı', 'error');
   }
@@ -3732,5 +3819,526 @@ function bindEvents() {
         input.focus();
       }
     });
+  });
+})();
+
+
+// ===================== NANAKCORD SOUNDBOARD (SES TAHTASI) =====================
+(function initNanakcordSoundboard() {
+  const SB_VOL_KEY = 'nanakcord_sb_vol_v1';
+  const DB_NAME = 'nanakcord_soundboard_db';
+  const STORE_NAME = 'sounds';
+  const MAX_CUSTOM_BYTES = 1024 * 1024; // 1 MB
+
+  const BUILTIN_SOUNDS = [
+    { id: 'preset_horn', preset: 'horn', name: 'Korna', emoji: '🎺' },
+    { id: 'preset_kiss', preset: 'kiss', name: 'Öpücük', emoji: '😘' },
+    { id: 'preset_rimshot', preset: 'rimshot', name: 'Ba-dum-tss', emoji: '🥁' },
+    { id: 'preset_sparkle', preset: 'sparkle', name: 'Parıltı', emoji: '✨' },
+    { id: 'preset_sad', preset: 'sad', name: 'Üzgün', emoji: '😢' },
+    { id: 'preset_ding', preset: 'ding', name: 'Tatlı Zil', emoji: '🔔' },
+  ];
+
+  let customSounds = [];
+  let activeAudioEls = new Set();
+  let sbAudioCtx = null;
+  let sbVol = 80;
+  try {
+    const saved = Number(localStorage.getItem(SB_VOL_KEY));
+    if (Number.isFinite(saved) && saved >= 0 && saved <= 100) sbVol = saved;
+  } catch {}
+
+  const modal = document.getElementById('soundboard-modal');
+  const openBtn1 = document.getElementById('btn-soundboard');
+  const openBtn2 = document.getElementById('btn-voice-soundboard');
+  const closeBtn = document.getElementById('sb-close-btn');
+  const stopBtn = document.getElementById('sb-stop-btn');
+  const volSlider = document.getElementById('sb-vol-slider');
+  const volVal = document.getElementById('sb-vol-val');
+  const presetsGrid = document.getElementById('sb-presets-grid');
+  const customGrid = document.getElementById('sb-custom-grid');
+  const addForm = document.getElementById('sb-add-form');
+  const nameInput = document.getElementById('sb-name-input');
+  const emojiSelect = document.getElementById('sb-emoji-select');
+  const keySelect = document.getElementById('sb-key-select');
+  const fileInput = document.getElementById('sb-file-input');
+  const fileLabel = document.getElementById('sb-file-label');
+
+  if (!modal) return;
+
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function dbLoadAll() {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => resolve([]);
+      });
+    } catch { return []; }
+  }
+
+  async function dbSave(item) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(item);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function dbDelete(id) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  function getSbCtx() {
+    if (!sbAudioCtx || sbAudioCtx.state === 'closed') {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      sbAudioCtx = new AC();
+    }
+    if (sbAudioCtx.state === 'suspended') sbAudioCtx.resume().catch(() => {});
+    return sbAudioCtx;
+  }
+
+  function stopAllSoundboardAudio() {
+    for (const a of activeAudioEls) {
+      try { a.pause(); a.currentTime = 0; } catch {}
+    }
+    activeAudioEls.clear();
+    if (sbAudioCtx && sbAudioCtx.state === 'running') {
+      try { sbAudioCtx.close(); sbAudioCtx = null; } catch {}
+    }
+  }
+
+  function playSynthPreset(preset) {
+    const gainScale = sbVol / 100;
+    if (gainScale <= 0) return;
+    const ctx = getSbCtx();
+    const now = ctx.currentTime;
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.32 * gainScale, now);
+    master.connect(ctx.destination);
+
+    if (preset === 'horn') {
+      // Classic airhorn 3-blast chord
+      const freqs = [392, 493.88, 587.33];
+      const blasts = [[0, 0.14], [0.17, 0.14], [0.34, 0.55]];
+      blasts.forEach(([start, dur]) => {
+        freqs.forEach((f) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f, now + start);
+          g.gain.setValueAtTime(0.001, now + start);
+          g.gain.linearRampToValueAtTime(0.38, now + start + 0.02);
+          g.gain.setValueAtTime(0.34, now + start + dur - 0.04);
+          g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+          osc.connect(g); g.connect(master);
+          osc.start(now + start); osc.stop(now + start + dur + 0.02);
+        });
+      });
+    } else if (preset === 'kiss') {
+      // Cute bubbly rising kiss/chime
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        const t = now + i * 0.065;
+        osc.frequency.setValueAtTime(f, t);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.12, t + 0.12);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.42, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(g); g.connect(master);
+        osc.start(t); osc.stop(t + 0.24);
+      });
+    } else if (preset === 'rimshot') {
+      // Ba-dum-tss!
+      const hit = (t, f1, f2, dur) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f1, t);
+        osc.frequency.exponentialRampToValueAtTime(f2, t + dur);
+        g.gain.setValueAtTime(0.6, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(master);
+        osc.start(t); osc.stop(t + dur + 0.02);
+      };
+      hit(now, 190, 85, 0.14);
+      hit(now + 0.18, 150, 60, 0.18);
+      // Crash cymbal noise
+      const bufLen = Math.floor(ctx.sampleRate * 0.45);
+      const buf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < bufLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.14));
+      const src = ctx.createBufferSource();
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 3800;
+      src.buffer = buf;
+      src.connect(hp); hp.connect(master);
+      src.start(now + 0.36);
+    } else if (preset === 'sparkle') {
+      [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach((f, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        const t = now + i * 0.055;
+        osc.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(0.32, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+        osc.connect(g); g.connect(master);
+        osc.start(t); osc.stop(t + 0.35);
+      });
+    } else if (preset === 'sad') {
+      // Wah-wah-waaaah
+      const notes = [[311.13, 0, 0.28], [293.66, 0.3, 0.28], [277.18, 0.6, 0.28], [261.63, 0.9, 0.65]];
+      notes.forEach(([f, st, dur], idx) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sawtooth';
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 950;
+        osc.frequency.setValueAtTime(f, now + st);
+        if (idx === 3) osc.frequency.linearRampToValueAtTime(f * 0.92, now + st + dur);
+        g.gain.setValueAtTime(0.32, now + st);
+        g.gain.exponentialRampToValueAtTime(0.001, now + st + dur);
+        osc.connect(lp); lp.connect(g); g.connect(master);
+        osc.start(now + st); osc.stop(now + st + dur + 0.02);
+      });
+    } else {
+      // ding
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1046.5, now);
+      g.gain.setValueAtTime(0.5, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+      osc.connect(g); g.connect(master);
+      osc.start(now); osc.stop(now + 0.58);
+    }
+  }
+
+  function playLocalSound(item) {
+    if (sbVol <= 0) return;
+    if (item.preset) {
+      playSynthPreset(item.preset);
+      return;
+    }
+    if (item.audioData) {
+      const a = new Audio(item.audioData);
+      a.volume = Math.max(0, Math.min(1, sbVol / 100));
+      activeAudioEls.add(a);
+      const cleanup = () => activeAudioEls.delete(a);
+      a.onended = cleanup;
+      a.onerror = cleanup;
+      a.play().catch(cleanup);
+    }
+  }
+
+  function triggerBroadcast(item) {
+    if (!state.activeChannelId) {
+      showToast('Sese vermek için önce bir ses kanalına gir! 🎀', 'error');
+      return;
+    }
+    wsSend({
+      type: 'soundboard-play',
+      name: item.name,
+      emoji: item.emoji,
+      preset: item.preset || null,
+      audioData: item.audioData || null,
+    });
+  }
+
+  window.__nanakPlaySoundboardIncoming = (msg) => {
+    if (!state.activeChannelId || (msg.channelId && msg.channelId !== state.activeChannelId)) return;
+    if (!state.deafened) {
+      playLocalSound(msg);
+    }
+    showToast(`${msg.emoji || '🎺'} ${msg.fromName || 'Biri'} "${msg.name || 'Ses'}" çaldı!`);
+  };
+
+  function makeCard(item, isCustom) {
+    const card = document.createElement('div');
+    card.className = 'sb-card';
+    card.title = isCustom ? 'Tıkla: Ses kanalına çal' : 'Tıkla: Ses kanalına çal';
+
+    if (item.shortcutKey) {
+      const kb = document.createElement('span');
+      kb.className = 'sb-key-badge';
+      kb.textContent = `Alt+${item.shortcutKey}`;
+      card.appendChild(kb);
+    }
+
+    const mini = document.createElement('div');
+    mini.className = 'sb-card-mini-actions';
+
+    const prevBtn = document.createElement('button');
+    prevBtn.type = 'button';
+    prevBtn.className = 'sb-mini-btn';
+    prevBtn.textContent = '▶';
+    prevBtn.title = 'Sadece kendin dinle (Test)';
+    prevBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playLocalSound(item);
+    });
+    mini.appendChild(prevBtn);
+
+    if (isCustom) {
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'sb-mini-btn del';
+      delBtn.textContent = '×';
+      delBtn.title = 'Sesi sil';
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await dbDelete(item.id);
+        customSounds = customSounds.filter((s) => s.id !== item.id);
+        renderSoundboard();
+        showToast(`"${item.name}" silindi.`);
+      });
+      mini.appendChild(delBtn);
+    }
+    card.appendChild(mini);
+
+    const em = document.createElement('span');
+    em.className = 'sb-card-emoji';
+    em.textContent = item.emoji || '🎺';
+    const nm = document.createElement('span');
+    nm.className = 'sb-card-name';
+    nm.textContent = item.name;
+    card.appendChild(em);
+    card.appendChild(nm);
+
+    card.addEventListener('click', () => {
+      card.classList.add('playing');
+      setTimeout(() => card.classList.remove('playing'), 450);
+      triggerBroadcast(item);
+    });
+
+    return card;
+  }
+
+  function renderSoundboard() {
+    presetsGrid.innerHTML = '';
+    BUILTIN_SOUNDS.forEach((s) => presetsGrid.appendChild(makeCard(s, false)));
+
+    customGrid.innerHTML = '';
+    if (customSounds.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'sb-empty-hint';
+      empty.textContent = 'Henüz kendi sesini eklemedin. Aşağıdan 3–5 saniyelik MP3 / WAV ekleyip Alt+1..9 kısayolu atayabilirsin! 🌸';
+      customGrid.appendChild(empty);
+    } else {
+      customSounds.forEach((s) => customGrid.appendChild(makeCard(s, true)));
+    }
+  }
+
+  function openModal() {
+    modal.classList.remove('hidden');
+    renderSoundboard();
+  }
+  function closeModal() {
+    modal.classList.add('hidden');
+  }
+
+  if (openBtn1) openBtn1.addEventListener('click', openModal);
+  if (openBtn2) openBtn2.addEventListener('click', openModal);
+  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  if (stopBtn) stopBtn.addEventListener('click', () => { stopAllSoundboardAudio(); showToast('Ses tahtası susturuldu.'); });
+
+  if (volSlider && volVal) {
+    volSlider.value = String(sbVol);
+    volVal.textContent = `${sbVol}%`;
+    volSlider.addEventListener('input', () => {
+      sbVol = Number(volSlider.value) || 0;
+      volVal.textContent = `${sbVol}%`;
+      try { localStorage.setItem(SB_VOL_KEY, String(sbVol)); } catch {}
+    });
+  }
+
+  if (fileInput && fileLabel) {
+    fileInput.addEventListener('change', () => {
+      const f = fileInput.files?.[0];
+      if (!f) {
+        fileLabel.textContent = '📁 Ses Dosyası Seç (.mp3, .wav, .ogg)';
+        return;
+      }
+      fileLabel.textContent = `🎵 ${f.name.slice(0, 28)}`;
+      if (nameInput && !nameInput.value.trim()) {
+        nameInput.value = f.name.replace(/\.[^.]+$/, '').slice(0, 24);
+      }
+    });
+  }
+
+  if (addForm) {
+    addForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = fileInput?.files?.[0];
+      if (!f) { showToast('Lütfen bir ses dosyası (.mp3 / .wav / .ogg) seç!', 'error'); return; }
+      if (f.size > MAX_CUSTOM_BYTES) {
+        showToast('Ses dosyası en fazla 1 MB olabilir (3–10 sn arası idealdir).', 'error');
+        return;
+      }
+      const name = (nameInput?.value || '').trim().slice(0, 24) || 'Ses';
+      const emoji = emojiSelect?.value || '🎺';
+      const shortcutKey = keySelect?.value || '';
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const dataUrl = String(reader.result || '');
+        if (!/^data:(?:audio\/[a-z0-9.+-]+|video\/webm);base64,/i.test(dataUrl)) {
+          showToast('Sadece ses dosyaları (.mp3, .wav, .ogg, .m4a) desteklenir.', 'error');
+          return;
+        }
+        // Clear duplicate shortcut if assigned to another sound
+        if (shortcutKey) {
+          for (const s of customSounds) {
+            if (s.shortcutKey === shortcutKey) {
+              s.shortcutKey = '';
+              await dbSave(s);
+            }
+          }
+        }
+        const item = {
+          id: 'sb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name,
+          emoji,
+          shortcutKey,
+          audioData: dataUrl,
+          createdAt: Date.now(),
+        };
+        await dbSave(item);
+        customSounds.push(item);
+        renderSoundboard();
+        addForm.reset();
+        if (fileLabel) fileLabel.textContent = '📁 Ses Dosyası Seç (.mp3, .wav, .ogg)';
+        showToast(`${emoji} "${name}" ses tahtasına eklendi!`, 'success');
+      };
+      reader.readAsDataURL(f);
+    });
+  }
+
+  // Keyboard shortcuts: Alt + 1..9
+  window.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+    const m = (e.code || '').match(/^Digit([1-9])$/);
+    if (!m) return;
+    const digit = m[1];
+    const match = customSounds.find((s) => s.shortcutKey === digit);
+    if (match) {
+      e.preventDefault();
+      triggerBroadcast(match);
+    }
+  });
+
+  dbLoadAll().then((list) => {
+    customSounds = list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    renderSoundboard();
+  });
+})();
+/* ═══════════ Nanakcord Voice-Join Flowers & Butterflies Effect ═══════════ */
+(function initNanakcordVoiceBloom() {
+  let lastBloomAt = 0;
+  const FLOWERS = ['🌸', '🌺', '🌷', '🌼', '💮', '🌹'];
+  const BUTTERFLIES = ['🦋', '🦋', '🦋'];
+  const ACCENTS = ['✨', '💖', '🩷'];
+
+  window.__nanakCelebrateVoiceJoin = function celebrateVoiceJoin() {
+    try {
+      if (document.hidden || document.body.classList.contains('app-hidden')) return;
+      const now = Date.now();
+      if (now - lastBloomAt < 700) return;
+      lastBloomAt = now;
+
+      const layer = document.createElement('div');
+      layer.className = 'voice-bloom-layer';
+      layer.setAttribute('aria-hidden', 'true');
+
+      const total = 18;
+      let maxLifeMs = 0;
+
+      for (let i = 0; i < total; i++) {
+        const el = document.createElement('span');
+        const roll = i % 5;
+        let isButterfly = false;
+        let glyph = FLOWERS[i % FLOWERS.length];
+        if (roll === 1 || roll === 3) {
+          isButterfly = true;
+          glyph = BUTTERFLIES[i % BUTTERFLIES.length];
+        } else if (roll === 4) {
+          glyph = ACCENTS[i % ACCENTS.length];
+        }
+
+        el.className = isButterfly ? 'voice-bloom-particle is-butterfly' : 'voice-bloom-particle';
+        el.textContent = glyph;
+
+        const x = (4 + (i / total) * 90 + (Math.random() * 6 - 3)).toFixed(1);
+        const size = Math.round(isButterfly ? (22 + Math.random() * 14) : (18 + Math.random() * 14));
+        const dur = (isButterfly ? (3.0 + Math.random() * 1.3) : (2.6 + Math.random() * 1.3));
+        const delay = (Math.random() * 0.65);
+        const driftMid = Math.round((Math.random() * 90 - 45));
+        const driftEnd = Math.round((Math.random() * 110 - 55));
+        const rotMid = Math.round((Math.random() * 44 - 22));
+        const rotEnd = Math.round((Math.random() * 80 - 40));
+
+        el.style.setProperty('--x', `${x}%`);
+        el.style.setProperty('--size', `${size}px`);
+        el.style.setProperty('--dur', `${dur.toFixed(2)}s`);
+        el.style.setProperty('--delay', `${delay.toFixed(2)}s`);
+        el.style.setProperty('--drift-mid', `${driftMid}px`);
+        el.style.setProperty('--drift-end', `${driftEnd}px`);
+        el.style.setProperty('--rot-mid', `${rotMid}deg`);
+        el.style.setProperty('--rot-end', `${rotEnd}deg`);
+
+        layer.appendChild(el);
+        const life = (dur + delay) * 1000;
+        if (life > maxLifeMs) maxLifeMs = life;
+      }
+
+      document.body.appendChild(layer);
+      setTimeout(() => layer.remove(), Math.ceil(maxLifeMs) + 250);
+    } catch {}
+  };
+})();
+/* ═══════════ Nanakcord Dual Camera Layout Controls ═══════════ */
+(function initNanakcordDualCamControls() {
+  const cycleDualMode = (e) => {
+    if (e) e.stopPropagation();
+    const order = ['split', 'pip', 'hidden'];
+    const idx = order.indexOf(state.dualCamMode);
+    state.dualCamMode = order[(idx + 1) % order.length];
+    renderStreamStage();
+  };
+  els.streamLayoutBtn?.addEventListener('click', cycleDualMode);
+  els.streamSelfTile?.addEventListener('click', (e) => {
+    if (els.streamVideoWrap?.classList.contains('dual-pip')) {
+      e.stopPropagation();
+      state.dualCamMode = 'split';
+      renderStreamStage();
+    }
   });
 })();

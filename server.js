@@ -951,6 +951,39 @@ function createNanakcordServer(options = {}) {
         } else if (data.type === 'music-duration') {
           music.updateTrackDuration(srvId, voiceChId, String(data.instanceId || ''), data.durationSec, broadcastMusicRoom);
         }
+      } else if (data.type === 'soundboard-play') {
+        const voiceChId = selfMember.channelId;
+        if (!voiceChId) {
+          sendJson(ws, { type: 'error', code: 'VOICE_REQUIRED', message: 'Ses efekti çalmak için önce bir ses kanalına gir.' });
+          return;
+        }
+        if (!checkRateLimit(`sb:${selfUser.id}`, 8, 10_000)) {
+          sendJson(ws, { type: 'error', code: 'RATE_LIMITED', message: 'Çok hızlı ses efekti çalıyorsun, biraz bekle.' });
+          return;
+        }
+        const name = String(data.name || 'Ses Efekti').trim().slice(0, 28) || 'Ses Efekti';
+        const emoji = String(data.emoji || '🎺').trim().slice(0, 8) || '🎺';
+        const preset = typeof data.preset === 'string' && /^[a-z0-9_-]{1,20}$/i.test(data.preset) ? data.preset : null;
+        let audioData = null;
+        if (!preset && typeof data.audioData === 'string') {
+          if (data.audioData.length > 1_500_000 || !/^data:(?:audio\/[a-z0-9.+-]+|video\/webm);base64,/i.test(data.audioData)) {
+            sendJson(ws, { type: 'error', message: 'Geçersiz veya çok büyük ses dosyası (en fazla 1 MB).' });
+            return;
+          }
+          audioData = data.audioData;
+        }
+        if (!preset && !audioData) return;
+        broadcastVoiceChannel(currentServerId, voiceChId, {
+          type: 'soundboard-play',
+          fromId: selfUser.id,
+          fromName: selfMember.name,
+          channelId: voiceChId,
+          name,
+          emoji,
+          preset,
+          audioData,
+          ts: Date.now(),
+        });
       } else if (data.type === 'chat') {
         if (!checkRateLimit(`chat:${selfUser.id}`, 8, 5_000)) {
           sendJson(ws, { type: 'error', code: 'RATE_LIMITED', message: 'Çok hızlı mesaj gönderiyorsun, biraz yavaşla.' });

@@ -1470,3 +1470,242 @@ body.theme-night .tab-btn.active { color: #ffb3d9; }
 body.theme-night .segmented-control { background: #170e14; }
 body.theme-night .chat-drop-overlay { background: rgba(28, 18, 25, 0.9); color: #ffb3d9; }
 body.theme-night .ptt-hint-banner { color: #ffd6e8; }
+
+
+/* ===================== NANAKCORD SOUNDBOARD (SES TAHTASI) ===================== */
+.sb-open-btn { font-size: 15px; }
+.sb-voice-btn { width: 100%; }
+.sb-modal-card { max-width: 560px; }
+.sb-modal-body { display: flex; flex-direction: column; gap: 12px; }
+.sb-vol-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 13px;
+  background: rgba(255, 92, 147, 0.08); border: 1px solid var(--border);
+}
+.sb-vol-label { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.sb-vol-row input[type="range"] { flex: 1; }
+.sb-section-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.4px; color: var(--muted);
+}
+.sb-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.sb-card {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 12px 8px 10px; border-radius: 15px;
+  background: #ffffff; border: 1.5px solid var(--border-s);
+  color: var(--text); cursor: pointer; text-align: center;
+  transition: transform 0.14s var(--ease-spring), border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sb-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand);
+  background: #fff0f6;
+  box-shadow: 0 6px 16px rgba(255, 92, 147, 0.18);
+}
+.sb-card:active { transform: scale(0.95); }
+.sb-card.playing {
+  border-color: var(--brand);
+  background: linear-gradient(135deg, rgba(255, 126, 179, 0.22), rgba(255, 92, 147, 0.14));
+  box-shadow: 0 0 0 3px rgba(255, 92, 147, 0.25);
+}
+.sb-card-emoji { font-size: 24px; line-height: 1.1; }
+.sb-card-name {
+  font-size: 12px; font-weight: 700; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sb-key-badge {
+  position: absolute; top: 5px; left: 6px;
+  font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 6px;
+  background: var(--brand-s); color: #c2185b;
+}
+.sb-card-mini-actions {
+  position: absolute; top: 4px; right: 4px; display: flex; gap: 2px;
+}
+.sb-mini-btn {
+  width: 20px; height: 20px; border-radius: 6px; border: none;
+  background: rgba(255, 92, 147, 0.12); color: var(--muted);
+  font-size: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  transition: background-color 0.13s ease, color 0.13s ease;
+}
+.sb-mini-btn:hover { background: var(--brand); color: #fff; }
+.sb-mini-btn.del:hover { background: var(--danger); color: #fff; }
+.sb-empty-hint {
+  grid-column: 1 / -1; padding: 12px; border-radius: 12px;
+  border: 1.5px dashed var(--border-s); text-align: center;
+  font-size: 12px; color: var(--dim);
+}
+.sb-add-form { gap: 8px; }
+.sb-add-row { display: flex; align-items: center; gap: 7px; }
+body.theme-night .sb-card { background: #2c1c27; color: var(--text); }
+body.theme-night .sb-card:hover { background: #382231; }
+body.theme-night .sb-key-badge { color: #ffb3d9; }
+@media (max-width: 600px) {
+  .sb-grid { grid-template-columns: repeat(2, 1fr); }
+}
+/* ═══════════ Nanakcord Voice-Join Flowers & Butterflies ═══════════ */
+.voice-bloom-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 260;
+  overflow: hidden;
+  contain: layout style;
+}
+
+.voice-bloom-particle {
+  position: absolute;
+  bottom: -44px;
+  left: var(--x, 50%);
+  font-size: var(--size, 24px);
+  line-height: 1;
+  opacity: 0;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 3px 8px rgba(244, 114, 182, 0.35));
+  animation:
+    voiceBloomRise var(--dur, 3.2s) cubic-bezier(0.22, 0.78, 0.36, 1) var(--delay, 0s) forwards;
+}
+
+.voice-bloom-particle.is-butterfly {
+  animation:
+    voiceBloomFlutter var(--dur, 3.5s) cubic-bezier(0.25, 0.75, 0.35, 1) var(--delay, 0s) forwards;
+}
+
+@keyframes voiceBloomRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.55) rotate(0deg);
+  }
+  14% {
+    opacity: 0.96;
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate3d(var(--drift-mid, 22px), -48vh, 0) scale(1.06) rotate(var(--rot-mid, 14deg));
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift-end, -18px), -104vh, 0) scale(0.82) rotate(var(--rot-end, -22deg));
+  }
+}
+
+@keyframes voiceBloomFlutter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6) rotate(-8deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  30% {
+    transform: translate3d(var(--drift-mid, 38px), -30vh, 0) scale(1.12, 0.88) rotate(12deg);
+  }
+  55% {
+    transform: translate3d(calc(var(--drift-mid, 38px) * -0.6), -58vh, 0) scale(0.92, 1.08) rotate(-14deg);
+  }
+  80% {
+    opacity: 0.92;
+    transform: translate3d(var(--drift-end, 26px), -84vh, 0) scale(1.08, 0.9) rotate(10deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--drift-end, 26px) * 1.25), -108vh, 0) scale(0.85) rotate(-6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voice-bloom-layer { display: none; }
+}
+/* ═══════════ Nanakcord Dual Camera (Yan Yana + PiP) ═══════════ */
+.stream-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #050609;
+}
+
+.stream-tile-label {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(16, 12, 22, 0.72);
+  border: 1px solid rgba(244, 114, 182, 0.35);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.stream-video-wrap.dual-split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 10px;
+  align-items: stretch;
+  justify-items: stretch;
+  background: #08070d;
+}
+
+.stream-video-wrap.dual-split .stream-tile {
+  border-radius: 14px;
+  border: 1.5px solid rgba(244, 114, 182, 0.35);
+  background: #0d0c14;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.stream-video-wrap.dual-split .stream-tile video,
+.stream-video-wrap.dual-split .stream-tile canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.stream-video-wrap.dual-pip .stream-self-tile {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 230px;
+  max-width: 34%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  z-index: 6;
+  border-radius: 12px;
+  border: 2px solid rgba(244, 114, 182, 0.65);
+  background: #0d0c14;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.stream-video-wrap.dual-pip .stream-self-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 720px) {
+  .stream-video-wrap.dual-split {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .stream-video-wrap.dual-pip .stream-self-tile {
+    width: 150px;
+    right: 10px;
+    bottom: 10px;
+  }
+}
