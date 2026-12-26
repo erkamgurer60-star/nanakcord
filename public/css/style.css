@@ -1550,7 +1550,7 @@ body.theme-night .sb-key-badge { color: #ffb3d9; }
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 260;
+  z-index: 99999;
   overflow: hidden;
   contain: layout style;
 }
@@ -1618,9 +1618,7 @@ body.theme-night .sb-key-badge { color: #ffb3d9; }
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .voice-bloom-layer { display: none; }
-}
+
 /* ═══════════ Nanakcord Dual Camera (Yan Yana + PiP) ═══════════ */
 .stream-tile {
   position: relative;

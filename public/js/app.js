@@ -4269,16 +4269,19 @@ function bindEvents() {
 
   window.__nanakCelebrateVoiceJoin = function celebrateVoiceJoin() {
     try {
-      if (document.hidden || document.body.classList.contains('app-hidden')) return;
+      if (document.hidden) return;
       const now = Date.now();
-      if (now - lastBloomAt < 700) return;
+      if (now - lastBloomAt < 650) return;
       lastBloomAt = now;
 
       const layer = document.createElement('div');
       layer.className = 'voice-bloom-layer';
       layer.setAttribute('aria-hidden', 'true');
+      layer.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999;overflow:hidden;';
+      document.body.appendChild(layer);
 
-      const total = 18;
+      const total = 24;
+      const vh = window.innerHeight || 800;
       let maxLifeMs = 0;
 
       for (let i = 0; i < total; i++) {
@@ -4293,34 +4296,50 @@ function bindEvents() {
           glyph = ACCENTS[i % ACCENTS.length];
         }
 
-        el.className = isButterfly ? 'voice-bloom-particle is-butterfly' : 'voice-bloom-particle';
+        const x = (3 + (i / total) * 92 + (Math.random() * 5 - 2.5)).toFixed(1);
+        const size = Math.round(isButterfly ? (26 + Math.random() * 16) : (22 + Math.random() * 16));
+        const durMs = Math.round((isButterfly ? (3200 + Math.random() * 1300) : (2700 + Math.random() * 1300)));
+        const delayMs = Math.round(Math.random() * 650);
+        const drift1 = Math.round(Math.random() * 100 - 50);
+        const drift2 = Math.round(Math.random() * 130 - 65);
+        const rot1 = Math.round(Math.random() * 44 - 22);
+        const rot2 = Math.round(Math.random() * 80 - 40);
+
         el.textContent = glyph;
-
-        const x = (4 + (i / total) * 90 + (Math.random() * 6 - 3)).toFixed(1);
-        const size = Math.round(isButterfly ? (22 + Math.random() * 14) : (18 + Math.random() * 14));
-        const dur = (isButterfly ? (3.0 + Math.random() * 1.3) : (2.6 + Math.random() * 1.3));
-        const delay = (Math.random() * 0.65);
-        const driftMid = Math.round((Math.random() * 90 - 45));
-        const driftEnd = Math.round((Math.random() * 110 - 55));
-        const rotMid = Math.round((Math.random() * 44 - 22));
-        const rotEnd = Math.round((Math.random() * 80 - 40));
-
-        el.style.setProperty('--x', `${x}%`);
-        el.style.setProperty('--size', `${size}px`);
-        el.style.setProperty('--dur', `${dur.toFixed(2)}s`);
-        el.style.setProperty('--delay', `${delay.toFixed(2)}s`);
-        el.style.setProperty('--drift-mid', `${driftMid}px`);
-        el.style.setProperty('--drift-end', `${driftEnd}px`);
-        el.style.setProperty('--rot-mid', `${rotMid}deg`);
-        el.style.setProperty('--rot-end', `${rotEnd}deg`);
-
+        el.style.cssText = `position:absolute;bottom:-48px;left:${x}%;font-size:${size}px;line-height:1;opacity:0;will-change:transform,opacity;filter:drop-shadow(0 3px 8px rgba(244,114,182,0.45));user-select:none;`;
         layer.appendChild(el);
-        const life = (dur + delay) * 1000;
+
+        const keyframes = isButterfly
+          ? [
+              { opacity: 0, transform: 'translate3d(0px, 0px, 0) scale(0.6) rotate(-10deg)', offset: 0 },
+              { opacity: 1, transform: `translate3d(${Math.round(drift1 * 0.4)}px, ${-Math.round(vh * 0.16)}px, 0) scale(1.12, 0.86) rotate(12deg)`, offset: 0.14 },
+              { opacity: 1, transform: `translate3d(${drift1}px, ${-Math.round(vh * 0.42)}px, 0) scale(0.9, 1.1) rotate(-14deg)`, offset: 0.38 },
+              { opacity: 0.95, transform: `translate3d(${Math.round(-drift1 * 0.55)}px, ${-Math.round(vh * 0.7)}px, 0) scale(1.12, 0.88) rotate(14deg)`, offset: 0.66 },
+              { opacity: 0.85, transform: `translate3d(${drift2}px, ${-Math.round(vh * 0.92)}px, 0) scale(0.95, 1.05) rotate(-8deg)`, offset: 0.86 },
+              { opacity: 0, transform: `translate3d(${Math.round(drift2 * 1.2)}px, ${-Math.round(vh * 1.14)}px, 0) scale(0.8) rotate(6deg)`, offset: 1 }
+            ]
+          : [
+              { opacity: 0, transform: 'translate3d(0px, 0px, 0) scale(0.55) rotate(0deg)', offset: 0 },
+              { opacity: 0.98, transform: `translate3d(${Math.round(drift1 * 0.35)}px, ${-Math.round(vh * 0.18)}px, 0) scale(1.04) rotate(${Math.round(rot1 * 0.5)}deg)`, offset: 0.16 },
+              { opacity: 0.96, transform: `translate3d(${drift1}px, ${-Math.round(vh * 0.54)}px, 0) scale(1.08) rotate(${rot1}deg)`, offset: 0.54 },
+              { opacity: 0.82, transform: `translate3d(${drift2}px, ${-Math.round(vh * 0.88)}px, 0) scale(0.92) rotate(${Math.round(rot2 * 0.8)}deg)`, offset: 0.84 },
+              { opacity: 0, transform: `translate3d(${Math.round(drift2 * 1.1)}px, ${-Math.round(vh * 1.12)}px, 0) scale(0.78) rotate(${rot2}deg)`, offset: 1 }
+            ];
+
+        if (typeof el.animate === 'function') {
+          el.animate(keyframes, {
+            duration: durMs,
+            delay: delayMs,
+            easing: 'cubic-bezier(0.22, 0.78, 0.36, 1)',
+            fill: 'forwards',
+          });
+        }
+
+        const life = durMs + delayMs;
         if (life > maxLifeMs) maxLifeMs = life;
       }
 
-      document.body.appendChild(layer);
-      setTimeout(() => layer.remove(), Math.ceil(maxLifeMs) + 250);
+      setTimeout(() => layer.remove(), maxLifeMs + 300);
     } catch {}
   };
 })();
